@@ -136,6 +136,37 @@ func AsAPIError(err error) (*APIError, bool) {
 	return nil, false
 }
 
+// UndecipherableError is returned when the API answers with a non-error status
+// (< 400) but a body that can't be decoded into the expected JSON shape — an
+// empty 200, an HTML/plaintext error page, a truncated response, etc. Unlike
+// APIError (a structured error the API deliberately returned), this is a body
+// we couldn't make sense of, so it carries the raw body verbatim for
+// diagnosis. Use AsUndecipherableError to unwrap it.
+type UndecipherableError struct {
+	Status int    // HTTP status of the response (< 400)
+	Body   string // the raw, undecoded response body
+	Err    error  // the underlying decode error (e.g. json.SyntaxError)
+}
+
+// Error returns a human-readable message including the raw body.
+func (e *UndecipherableError) Error() string {
+	return fmt.Sprintf("HTTP %d: undecipherable response body (%d bytes): %s: %s",
+		e.Status, len(e.Body), e.Err, strings.TrimSpace(e.Body))
+}
+
+// Unwrap exposes the underlying decode error so errors.Is/As can match it.
+func (e *UndecipherableError) Unwrap() error { return e.Err }
+
+// AsUndecipherableError unwraps err into an *UndecipherableError, mirroring
+// AsAPIError.
+func AsUndecipherableError(err error) (*UndecipherableError, bool) {
+	undec := new(UndecipherableError)
+	if errors.As(err, &undec) {
+		return undec, true
+	}
+	return nil, false
+}
+
 func request(ctx context.Context, apiRoot string, desc compose.Request, header http.Header, client *http.Client) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, desc.Method, apiRoot+desc.Path, desc.Body)
 	if err != nil {
@@ -213,10 +244,14 @@ func (client *Client) RequestJSON(ctx context.Context, desc compose.Request, out
 	}
 
 	log.Trace(fmt.Sprintf("got response body %s", string(bodyBytes)))
-	err = json.Unmarshal(bodyBytes, output)
-	if err != nil {
+	if err := json.Unmarshal(bodyBytes, output); err != nil {
 		log.Error(err)
+		return &UndecipherableError{
+			Status: response.StatusCode,
+			Body:   string(bodyBytes),
+			Err:    err,
+		}
 	}
 
-	return err
+	return nil
 }
