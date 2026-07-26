@@ -17,7 +17,15 @@ import (
 const (
 	// DefaultAPIRoot is the production iFunny API base URL used by clients
 	// constructed without WithAPIRoot.
-	DefaultAPIRoot = "https://api.ifunny.mobi/v4"
+	//
+	// The live app talks to api.ifnapp.com; the legacy api.ifunny.mobi edge
+	// stopped activating freshly-minted basic tokens around 2026-07-25 —
+	// requests authenticated with a newly-primed token get an empty HTTP 200
+	// (content-length 0) there, while already-aged tokens still resolve. Fresh
+	// tokens (what GenerateBasic + PrimeBasic produce on every run) only
+	// activate against api.ifnapp.com, so that is now the default. Callers that
+	// still need the legacy host can override with WithAPIRoot.
+	DefaultAPIRoot = "https://api.ifnapp.com/v4"
 
 	projectID = "iFunny"
 
