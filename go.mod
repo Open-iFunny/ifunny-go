@@ -10,7 +10,7 @@ require (
 )
 
 require (
-	github.com/gorilla/websocket v1.5.0 // indirect
+	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/ugorji/go/codec v1.2.12 // indirect
 	golang.org/x/sys v0.6.0 // indirect
 )
